@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini-Core — Comisiones de Ventas</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  :root { --nav: #1a1a2e; --accent: #4f46e5; --green: #16a34a; --green-bg: #dcfce7; }
+  body { background: #f4f6fb; font-family: 'Segoe UI', system-ui, sans-serif; }
+  .navbar { background: var(--nav) !important; }
+  .brand-icon { width: 30px; height: 30px; }
+  .card { border: none; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.07); }
+  .card-header-custom { background: #fff; border-bottom: 1px solid #f0f0f0; border-radius: 14px 14px 0 0 !important; padding: .875rem 1.25rem; font-weight: 500; font-size: 15px; }
+  .btn-navy { background: var(--nav); color: #fff; border: none; border-radius: 8px; }
+  .btn-navy:hover { background: #2d2d4e; color: #fff; }
+  .stat-card { background: #fff; border-radius: 10px; padding: 1rem 1.25rem; box-shadow: 0 1px 5px rgba(0,0,0,.06); }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #888; margin-bottom: 3px; }
+  .stat-val { font-size: 22px; font-weight: 600; color: #1a1a2e; }
+  .stat-val.green { color: var(--green); }
+  thead th { background: #f8f9fa; font-size: 12px; color: #666; font-weight: 500; border-bottom: 1px solid #eee !important; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; margin-right: 8px; }
+  .pct-badge { background: var(--green-bg); color: var(--green); font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+  .com-val { color: var(--green); font-weight: 600; }
+  .rule-card { background: #f8f9fb; border-radius: 10px; padding: 1rem; text-align: center; border: 1px solid #eef; }
+  .rule-pct { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .rule-min { font-size: 12px; color: #888; margin-top: 2px; }
+  .nav-tabs .nav-link { font-size: 13px; color: #888; border: none; border-bottom: 2px solid transparent; padding: .5rem 1rem; }
+  .nav-tabs .nav-link.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; background: none; }
+  .nav-tabs { border-bottom: 1px solid #eee; }
+  .table-hover tbody tr:hover td { background: #f8f9fb; }
+  .del-btn { width: 22px; height: 22px; border-radius: 50%; background: #fee2e2; color: #dc2626; border: none; cursor: pointer; font-size: 13px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+  .empty-msg { padding: 2rem; text-align: center; color: #aaa; font-size: 14px; }
+  .info-range { background: #eff6ff; color: #1d4ed8; border-radius: 8px; padding: .5rem 1rem; font-size: 13px; }
+  #no-results-alert { display: none; }
+  footer { text-align: center; font-size: 12px; color: #bbb; margin-top: 2rem; padding-bottom: 2rem; }
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark mb-4">
+  <div class="container">
+    <span class="navbar-brand d-flex align-items-center gap-2 fw-semibold">
+      <svg class="brand-icon" viewBox="0 0 30 30" fill="none">
+        <rect x="2" y="16" width="5" height="12" rx="2" fill="#4ade80"/>
+        <rect x="10" y="10" width="5" height="18" rx="2" fill="#60a5fa"/>
+        <rect x="18" y="3" width="5" height="25" rx="2" fill="#a78bfa"/>
+        <path d="M4.5 16 12.5 10 20.5 3" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      Mini-Core
+    </span>
+    <span class="text-white-50 small d-none d-sm-block">Sistema de Cálculo de Comisiones</span>
+  </div>
+</nav>
+
+<div class="container pb-4">
+
+  <!-- Filtro -->
+  <div class="card mb-4">
+    <div class="card-header-custom">Filtrar ventas por rango de fechas</div>
+    <div class="card-body p-4">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small text-muted mb-1">Fecha inicio</label>
+          <input type="date" id="fi" class="form-control" value="2025-06-02">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small text-muted mb-1">Fecha fin</label>
+          <input type="date" id="ff" class="form-control" value="2025-06-26">
+        </div>
+        <div class="col-md-4">
+          <button class="btn btn-navy w-100 py-2" onclick="calcular()">Calcular comisiones</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="row g-3 mb-4" id="stats-row" style="display:none!important"></div>
+
+  <!-- Info rango -->
+  <div id="info-rango" class="mb-3" style="display:none"></div>
+
+  <!-- Sin resultados -->
+  <div class="alert alert-warning rounded-3" id="no-results-alert">
+    No se encontraron ventas en el rango seleccionado.
+  </div>
+
+  <!-- Tabla resultados -->
+  <div class="card mb-4" id="results-card" style="display:none">
+    <div class="card-header-custom d-flex justify-content-between align-items-center">
+      <span>Resultados de comisiones</span>
+      <span class="badge bg-light text-dark fw-normal" id="rango-badge"></span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th class="px-4">Vendedor</th>
+            <th class="text-end px-4">Total ventas</th>
+            <th class="text-center">% Comisión</th>
+            <th class="text-end px-4">Comisión calculada</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Datos -->
+  <div class="card">
+    <ul class="nav nav-tabs px-3 pt-2" id="dataTabs">
+      <li class="nav-item">
+        <button class="nav-link active" onclick="showTab('reglas',this)">Reglas de comisión</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" onclick="showTab('ventas',this)">Ventas</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" onclick="showTab('vendedores',this)">Vendedores</button>
+      </li>
+    </ul>
+
+    <!-- Tab Reglas -->
+    <div class="tab-pane-custom p-4" id="tab-reglas">
+      <p class="text-muted small mb-3">
+        Se aplica la regla con el mayor <strong>monto mínimo</strong> que sea ≤ al total del vendedor en el rango.
+      </p>
+      <div class="row g-3" id="rules-grid"></div>
+    </div>
+
+    <!-- Tab Ventas -->
+    <div class="tab-pane-custom" id="tab-ventas" style="display:none">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th class="px-4">Vendedor</th>
+              <th>Fecha venta</th>
+              <th class="text-end px-4">Monto</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ventas-tbody"></tbody>
+        </table>
+      </div>
+      <div class="p-3 border-top d-flex gap-2 flex-wrap align-items-end">
+        <div>
+          <label class="form-label small text-muted mb-1">Vendedor</label>
+          <select id="add-vend" class="form-select form-select-sm" style="min-width:110px"></select>
+        </div>
+        <div>
+          <label class="form-label small text-muted mb-1">Fecha</label>
+          <input type="date" id="add-fecha" class="form-control form-control-sm" value="2025-06-15">
+        </div>
+        <div>
+          <label class="form-label small text-muted mb-1">Monto ($)</label>
+          <input type="number" id="add-monto" class="form-control form-control-sm" placeholder="0.00" style="width:100px">
+        </div>
+        <button class="btn btn-outline-secondary btn-sm" onclick="addVenta()">+ Agregar venta</button>
+      </div>
+    </div>
+
+    <!-- Tab Vendedores -->
+    <div class="tab-pane-custom" id="tab-vendedores" style="display:none">
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th class="px-4">ID</th><th>Nombre</th></tr></thead>
+          <tbody id="vend-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const COLORS=[
+  {bg:'#e8e8f0',fg:'#1a1a2e'},{bg:'#fef3c7',fg:'#92400e'},
+  {bg:'#dbeafe',fg:'#1e40af'},{bg:'#dcfce7',fg:'#166534'},
+  {bg:'#ede9fe',fg:'#4c1d95'},{bg:'#fee2e2',fg:'#991b1b'},
+];
+
+let vendedores=[
+  {id:1,nombre:'Perico'},{id:2,nombre:'Sola'},
+  {id:3,nombre:'Juan'},{id:4,nombre:'María'},{id:5,nombre:'Carlos'},
+];
+let reglas=[
+  {id:1,porcentaje:5,monto_minimo:0},
+  {id:2,porcentaje:10,monto_minimo:50},
+  {id:3,porcentaje:15,monto_minimo:100},
+  {id:4,porcentaje:20,monto_minimo:300},
+];
+let ventas=[
+  {id:1,vid:1,fecha:'2025-06-05',monto:50},
+  {id:2,vid:1,fecha:'2025-06-12',monto:30},
+  {id:3,vid:1,fecha:'2025-05-28',monto:20},
+  {id:4,vid:2,fecha:'2025-05-15',monto:150},
+  {id:5,vid:2,fecha:'2025-07-01',monto:80},
+  {id:6,vid:3,fecha:'2025-06-18',monto:90},
+  {id:7,vid:4,fecha:'2025-06-10',monto:200},
+  {id:8,vid:4,fecha:'2025-06-22',monto:120},
+  {id:9,vid:5,fecha:'2025-06-08',monto:60},
+  {id:10,vid:5,fecha:'2025-06-14',monto:45},
+  {id:11,vid:5,fecha:'2025-06-25',monto:110},
+];
+let nextId=12;
+
+function ini(n){return n.slice(0,2).toUpperCase()}
+function color(i){return COLORS[i%COLORS.length]}
+function fmt(n){return parseFloat(n).toFixed(2)}
+
+function showTab(name, btn){
+  document.querySelectorAll('.tab-pane-custom').forEach(el=>el.style.display='none');
+  document.querySelectorAll('#dataTabs .nav-link').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+name).style.display='block';
+  btn.classList.add('active');
+}
+
+function renderReglas(){
+  const sorted=[...reglas].sort((a,b)=>a.monto_minimo-b.monto_minimo);
+  document.getElementById('rules-grid').innerHTML=sorted.map(r=>`
+    <div class="col-6 col-md-3">
+      <div class="rule-card">
+        <div class="rule-pct">${r.porcentaje}%</div>
+        <div class="rule-min">desde $${r.monto_minimo.toFixed(2)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderVentas(){
+  const sorted=[...ventas].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  document.getElementById('ventas-tbody').innerHTML=sorted.length
+    ? sorted.map(v=>{
+        const vend=vendedores.find(x=>x.id===v.vid);
+        const c=color(vendedores.indexOf(vend));
+        return `<tr>
+          <td class="px-4"><div class="d-flex align-items-center">
+            <div class="avatar" style="background:${c.bg};color:${c.fg}">${ini(vend?vend.nombre:'?')}</div>
+            ${vend?vend.nombre:'?'}
+          </div></td>
+          <td>${v.fecha}</td>
+          <td class="text-end px-4">$${fmt(v.monto)}</td>
+          <td class="pe-3"><button class="del-btn" onclick="delVenta(${v.id})">×</button></td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="4"><div class="empty-msg">No hay ventas cargadas</div></td></tr>`;
+
+  const sel=document.getElementById('add-vend');
+  sel.innerHTML=vendedores.map(v=>`<option value="${v.id}">${v.nombre}</option>`).join('');
+}
+
+function renderVendedores(){
+  document.getElementById('vend-tbody').innerHTML=vendedores.map((v,i)=>{
+    const c=color(i);
+    return `<tr>
+      <td class="px-4">${v.id}</td>
+      <td><div class="d-flex align-items-center">
+        <div class="avatar" style="background:${c.bg};color:${c.fg}">${ini(v.nombre)}</div>
+        ${v.nombre}
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function delVenta(id){
+  ventas=ventas.filter(v=>v.id!==id);
+  renderVentas();
+}
+
+function addVenta(){
+  const vid=parseInt(document.getElementById('add-vend').value);
+  const fecha=document.getElementById('add-fecha').value;
+  const monto=parseFloat(document.getElementById('add-monto').value);
+  if(!fecha||isNaN(monto)||monto<=0){alert('Completa todos los campos con valores válidos.');return;}
+  ventas.push({id:nextId++,vid,fecha,monto});
+  document.getElementById('add-monto').value='';
+  renderVentas();
+}
+
+function calcular(){
+  const fi=document.getElementById('fi').value;
+  const ff=document.getElementById('ff').value;
+  if(!fi||!ff){alert('Selecciona ambas fechas.');return;}
+
+  const filtradas=ventas.filter(v=>v.fecha>=fi&&v.fecha<=ff);
+  const totales={};
+  filtradas.forEach(v=>{ totales[v.vid]=(totales[v.vid]||0)+v.monto; });
+
+  const reglasOrdenadas=[...reglas].sort((a,b)=>a.monto_minimo-b.monto_minimo);
+  const resultados=Object.entries(totales).map(([vid,total])=>{
+    const vend=vendedores.find(x=>x.id==vid);
+    let pct=0;
+    reglasOrdenadas.forEach(r=>{ if(total>=r.monto_minimo) pct=r.porcentaje; });
+    return{vend,total,pct,comision:total*pct/100,idx:vendedores.indexOf(vend)};
+  }).sort((a,b)=>b.comision-a.comision);
+
+  const statsRow=document.getElementById('stats-row');
+  const totalVentas=resultados.reduce((s,r)=>s+r.total,0);
+  const totalCom=resultados.reduce((s,r)=>s+r.comision,0);
+
+  if(resultados.length>0){
+    statsRow.style.cssText='display:flex!important;flex-wrap:wrap;gap:12px;margin-bottom:1rem';
+    statsRow.innerHTML=`
+      <div class="col"><div class="stat-card"><div class="stat-label">Vendedores con ventas</div><div class="stat-val">${resultados.length}</div></div></div>
+      <div class="col"><div class="stat-card"><div class="stat-label">Transacciones</div><div class="stat-val">${filtradas.length}</div></div></div>
+      <div class="col"><div class="stat-card"><div class="stat-label">Total ventas</div><div class="stat-val">$${fmt(totalVentas)}</div></div></div>
+      <div class="col"><div class="stat-card"><div class="stat-label">Total comisiones</div><div class="stat-val green">$${fmt(totalCom)}</div></div></div>
+    `;
+    document.getElementById('info-rango').style.display='block';
+    document.getElementById('info-rango').innerHTML=`<div class="info-range">Período: <strong>${fi}</strong> al <strong>${ff}</strong> · ${filtradas.length} venta${filtradas.length!==1?'s':''} encontrada${filtradas.length!==1?'s':''}</div>`;
+    document.getElementById('no-results-alert').style.display='none';
+    document.getElementById('results-card').style.display='block';
+    document.getElementById('rango-badge').textContent=`${fi}  →  ${ff}`;
+    document.getElementById('tbody').innerHTML=resultados.map(r=>{
+      const c=color(r.idx);
+      return `<tr>
+        <td class="px-4"><div class="d-flex align-items-center">
+          <div class="avatar" style="background:${c.bg};color:${c.fg}">${ini(r.vend.nombre)}</div>
+          <strong>${r.vend.nombre}</strong>
+        </div></td>
+        <td class="text-end px-4">$${fmt(r.total)}</td>
+        <td class="text-center"><span class="pct-badge">${r.pct}%</span></td>
+        <td class="text-end px-4"><span class="com-val">$${fmt(r.comision)}</span></td>
+      </tr>`;
+    }).join('');
+  } else {
+    statsRow.style.display='none';
+    document.getElementById('info-rango').style.display='none';
+    document.getElementById('results-card').style.display='none';
+    document.getElementById('no-results-alert').style.display='block';
+  }
+}
+
+renderReglas();
+renderVentas();
+renderVendedores();
+calcular();
+</script>
+</body>
+</html>
